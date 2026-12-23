@@ -53,36 +53,24 @@ def compact(value):
 
 
 def directory_check(source, private):
-    prefix = '// Public directory. Team and section are shared by the members below.\nwindow.qudsDirectory = '
-    require(source.startswith(prefix) and source.endswith(';\n'), 'Unexpected directory wrapper.')
-    directory = parse(source[len(prefix):-2])
-    require(type(directory) is list and len(directory) == 12, 'Team count mismatch.')
+    # The public directory can only describe the 12 teams and their role slots.
+    expected = "// Public groups and available roles only. No identities or individual records.\nwindow.qudsTeams=Object.freeze(Array.from({length:12},(_,i)=>Object.freeze({\n  team:i+1,section:1+Math.floor(i/6),roles:Object.freeze(i===5?[5,2,3,4]:[0,1,2,3,4])\n})));"
+    require(source.strip() == expected, 'Only public team numbers, sections and roles may be published.')
     names, codes = [], []
     if private:
         private = private.resolve(strict=True)
         require(ROOT not in private.parents and private.is_file(), 'Keep the original outside the repository.')
         original = parse(private.read_text(encoding='utf-8-sig'))
         require(original['schema'] == 'alquds-roster-source-v1' and len(original['teams']) == 12, 'Unexpected source.')
-    for i, team in enumerate(directory):
-        require(set(team) == {'team', 'section', 'members'} and type(team['team']) is int and
-                type(team['section']) is int and team['team'] == i + 1 and team['section'] == 1 + i // 6,
-                'Invalid grouping or non-public team fields.')
-        order = [5, 2, 3, 4] if i == 5 else [0, 1, 2, 3, 4]
-        require(type(team['members']) is list and len(team['members']) == len(order), 'Invalid team membership.')
-        if private:
-            source_team = original['teams'][i]
-            require(source_team['team'] == team['team'] and source_team['section'] == team['section']
-                    and len(source_team['members']) == len(order), 'Team mismatch.')
-        for j, person in enumerate(team['members']):
-            require(set(person) == {'name', 'role'} and type(person['role']) is int and person['role'] == order[j]
-                    and re.fullmatch(r'[\u0621-\u065f\u0670 ]{3,120}', person['name'])
-                    and len(person['name'].split()) > 1, 'Unexpected member field, role or format.')
-            names.append(person['name'])
-            if private:
-                member = source_team['members'][j]
-                require(member['name'] == person['name'] and member['role'] == ROLES[order[j]], 'Roster mismatch.')
-                codes.append(member['code'])
-    require(len(names) == len(set(names)) == 59, 'Name count mismatch.')
+        for i, team in enumerate(original['teams']):
+            require(team['team'] == i+1 and team['section'] == i//6+1, 'Private source grouping mismatch.')
+            order = [5, 2, 3, 4] if i == 5 else [0, 1, 2, 3, 4]
+            require(len(team['members']) == len(order), 'Unexpected membership count.')
+            for person, role in zip(team['members'], order):
+                require(person['role']==ROLES[role], 'Unexpected role.')
+                names.append(person['name'])
+                codes.append(person['code'])
+        require(len(names) == len(set(names)) == 59, 'Private source count mismatch.')
     return [compact(n) for n in names], codes
 
 
@@ -101,16 +89,13 @@ def inspect_text(data, path, names, codes):
     decoded = re.sub(r'\\u([A-Fa-f0-9]{4})', lambda m: chr(int(m[1], 16)), unescape(unquote(data)))
     for value in {data, decoded}:
         digits = value.translate(DIGITS)
-        if path.name == 'lab.js':
-            require(len(CONTACT.findall(digits)) == 1, 'Unapproved contact pattern.')
-            digits = CONTACT.sub('', digits)
+        require(not CONTACT.search(digits), 'Do not expose contact links.')
         require(not PHONE.search(digits) and not SECRET.search(digits) and not EMAIL.search(digits),
                 'Possible unapproved contact or secret.')
         require(not SENSITIVE.search(value) and not re.search(r'(?<!\d)[12]\d{9}(?!\d)', digits),
                 'Possible individual record or identifier.')
-        if path.name != 'directory.js':
-            normalized = compact(value)
-            require(not any(n in normalized for n in names), 'Name found outside the directory.')
+        normalized = compact(value)
+        require(not any(n in normalized for n in names), 'Name found in publication.')
         require(not any(str(code) in value for code in codes), 'Private source identifier detected.')
 
 
@@ -209,6 +194,12 @@ def check_site(files):
             result = subprocess.run(['node', '--check', str(path)], stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, timeout=20, check=False)
             require(result.returncode == 0, 'JavaScript syntax check failed.')
+    entry = files[DIST / 'index.html']
+    require(entry.count('<nav ') == 1 and 'data-edition="focus-4"' in entry, 'Expected one student navigation.')
+    for name in ['index.html', 'app.js', 'lab.js', 'public.js', 'directory.js']:
+        value = files[DIST / name]
+        require(not re.search(r'QudsTeacher|QudsAccess|qudsDirectory|data-member|chatgpt\.|wa\.me|teacher\.js|access\.js|scores\.js|type="(?:password|email)"|/api/', value, re.I), 'Unexpected private link or account flow.')
+    require('التسليم لم يُفتح بعد' in files[DIST / 'app.js'], 'Missing delivery status.')
     lab = files.get(DIST / 'lab.js', '')
     require('allow-same-origin' not in lab.lower(), 'Preview must have an opaque origin.')
     require('sandbox="allow-scripts"' in lab and "setAttribute('sandbox', 'allow-scripts')" in lab
@@ -235,11 +226,11 @@ def main():
     result = subprocess.run(['node', str(ROOT / 'tests' / 'teacher.cjs')], timeout=30,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     require(result.returncode == 0, 'Synthetic grading, encryption and public state checks failed.')
-    print('PASS: 59 names confined to the authorized directory, 29/30 in 12 teams.')
+    print('PASS: 12 public team choices and role slots only, no named directory or contact links.')
     print('PASS: private records excluded, strict state schema and synthetic grading checks.')
     print('PASS: 13 Arabic pages, links, sandbox, mobile CSS and JavaScript.')
     if args.roster:
-        print('PASS: private V2 roster compared in memory, including order and role.')
+        print('PASS: private source excluded from publication.')
 
 
 if __name__ == '__main__':
