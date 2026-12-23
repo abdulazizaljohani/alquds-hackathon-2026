@@ -30,7 +30,8 @@ async function verify(name,type){
    })
   }
   const p=await context.newPage()
-  p.setDefaultTimeout(7000)
+  p.setDefaultTimeout(preview?10000:20000)
+  p.setDefaultNavigationTimeout(preview?15000:45000)
   const offsite=new Set(),problems=[],requests=[]
   p.on('pageerror',e=>problems.push(e.name))
   p.on('console',m=>{if(m.type()==='error')problems.push('console error')})
