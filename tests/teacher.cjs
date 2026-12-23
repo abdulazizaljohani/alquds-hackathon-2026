@@ -1,82 +1,51 @@
-const {strict:assert}=require('node:assert'), fs=require('fs'), vm=require('vm');
-const content=fs.readFileSync(__dirname+'/../dist/Teacher.html','utf8');
-const source=content.split('<script>')[1].split('</script>')[0];
-const storage=new Map();
-const context={
-  Blob, URL, location:{protocol:'file:'},
-  addEventListener(){},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},
-  localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
-  confirm:()=>true
-};
-function reload(protocol='file:'){
- const nodes={};
- const ctx=vm.createContext({...context,location:{protocol}, document:{getElementById(id){return nodes[id]??={value:'',hidden:false,querySelector(){return null}}}}});
- vm.runInContext(source,ctx);
- return js=>vm.runInContext(js,ctx);
+'use strict'
+const assert=require('node:assert/strict')
+const Q=require('../dist/scores.js')
+const P=require('../dist/public.js')
+const fs=require('node:fs')
+if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto
+async function test(){
+ const blank=Q.blank(),book=structuredClone(blank)
+ assert.equal(blank.groups.flatMap(t=>t.marks).length,59)
+ assert.equal(Q.sum([0,null]),null)
+ assert.equal(Q.sum([0,0,0]),0)
+ for(const group of book.groups){
+  group.scores=[5,10,5,5]
+  for(const m of group.marks)m.fill(5)
+  for(const m of group.marks)assert.equal(Q.sum([...group.scores,...m]),40)
+ }
+ for(const f of [
+  x=>x.groups[0].marks[0].push(4),x=>x.groups[6].scores[1]=11,x=>x.groups[5].marks.push([1,2,3]),
+  x=>x.groups[1].marks[2][1]=-1,x=>x.groups[0].stages[2]='?',x=>x.groups[0].release=1,
+  x=>x.groups[0].marks[0][0]=true,x=>x.groups[0].id=2,x=>x.extra=[],x=>x.groups[2].scores[1]=1.123
+ ]){
+  const sample=structuredClone(book);f(sample);assert.throws(()=>Q.validate(sample))
+ }
+ const password=crypto.randomUUID(),session=await Q.open(password,null)
+ const encrypted=await Q.seal(session,JSON.stringify(book))
+ assert.ok(!encrypted.includes('scores')&&!encrypted.includes('marks'))
+ assert.deepEqual((await Q.open(password,encrypted)).book,book)
+ await assert.rejects(Q.open(crypto.randomUUID(),encrypted))
+ const corrupt=JSON.parse(encrypted)
+ corrupt.ciphertext=(corrupt.ciphertext[0]==='S'?'X':'S')+corrupt.ciphertext.slice(1)
+ await assert.rejects(Q.open(password,JSON.stringify(corrupt)))
+ book.groups[0].stages[0]='مكتمل'
+ const progress=P.project(book.groups,'paper')
+ assert.equal(P.stats(progress,1).count,1)
+ assert.equal(P.stats(progress,2).count,0)
+ assert.equal(P.stats(progress,1).percent,6)
+ const report=P.report(progress,1)
+ assert.equal(report.split('\n').length,5)
+ assert.ok(!/marks|scores|اسم الطالب|درجات الأفراد/.test(report))
+ for(const f of [
+  x=>x.teams[0].marks=[0],x=>x.teams[0].member=1,x=>x.announcement='unapproved',x=>x.teams.pop(),
+  x=>x.teams[0].team=2,x=>x.teams[0].steps=[1,false,false],x=>x.teams[0].release=-1,
+  x=>x.email='forbidden',x=>x.grades=[],x=>x.audit=[],x=>x.teams[0].steps.push(false)
+ ]){
+  const sample=structuredClone(progress);f(sample);assert.throws(()=>P.validate(sample))
+ }
+ const live=P.validate(JSON.parse(fs.readFileSync(require.resolve('../dist/state.json'),'utf8')))
+ assert.equal(live.teams.length,12)
+ console.log('Grading, recovery, public allowlist and report checks passed.')
 }
-const run=reload();
-const fake=run('synthetic()');
-const csv=run('exportCsv')(fake);
-assert.equal(Buffer.from(csv).subarray(0,3).toString('hex'),'efbbbf');
-assert.equal(csv.trim().split('\r\n').length,60);
-assert.equal(run('exportCsv')(run('importCsv')(csv)),csv);
-assert.equal(run('exportCsv')(run('validate')(JSON.parse(JSON.stringify(fake)))),csv);
-assert.equal(run('total([5,10,5,5],[5,5,5])'),40);
-assert.equal(run('total([0,0,0,0],[0,0,0])'),0);
-assert.equal(run('total([5,10,5,5],[5,null,5])'),null);
-assert.equal(run('total([4.5,8.5,3.1,5],[4,3.85,5])'),33.95);
-console.log('Scores, blank handling, UTF8 BOM, full CSV and JSON round-trips passed.');
-const invalid=[
- t=>t.scores[0]=6,t=>t.scores[1]=-1,t=>t.scores[2]=2.999,
- t=>t.scores[3]='5',t=>t.members[2].scores[0]=Infinity,t=>t.members[1].scores[2]=8,t=>t.members.pop(),
- t=>t.members[1].name=t.members[0].name,t=>t.members[3].code=t.members[0].code,
- t=>t.members[1].role='invalid',t=>t.members[0].name='<script>',t=>t.members[2].code='=FN()',
- t=>t.release='invalid', t=>t.stages[1]='invalid',t=>t.stages.pop(),t=>t.section=2,t=>t.extra=true,
-];
-for(const change of invalid){
- const d=JSON.parse(JSON.stringify(fake));change(d.teams[0]);assert.throws(()=>run('validate')(d));
-}
-assert.throws(()=>run('importCsv')(csv.replace('"20"', '"25"')));
-assert.throws(()=>run('importCsv')(csv.slice(0,-60)));
-assert.throws(()=>run('importCsv')(csv.replace('"5"','"=0"')));
-console.log('Rejected 17 malformed JSON and 3 broken CSV cases.');
-run("$('demo').onclick()");
-assert.equal(run("book.teams.length"),12);
-run("move(6)");
-assert.equal(run("(document.getElementById('edit').innerHTML.match(/<article/g)||[]).length"),4);
-run("move(7)");
-run("$('edit').onclick({target:{dataset:{full:'1'},closest(){return {querySelectorAll(){return []}}}}})");
-assert.equal(run("sum(current().members[1].scores)"),15);
-assert.equal(storage.size,0);
-run("$('demo').onclick()");
-assert.equal(run("book"),null);
-const sample=JSON.parse(JSON.stringify(fake));
-sample.teams.forEach(t=>t.members.forEach(m=>m.name=m.name.replace('طالب تجريبي','عضو افتراضي')));
-async function load(runner,name,body){
- await runner("$('file').onchange")({target:{files:[{name,size:body.length,text:()=>Promise.resolve(body)}]}});
-}
-(async()=>{
- await load(run,'mock.json',JSON.stringify(sample));
- assert.equal(run('book.teams.length'),12);
- run("$('edit').oninput({target:{dataset:{student:'-1',part:'2'},value:'5',valueAsNumber:5,max:'5',validity:{valid:true}}})");
- run("$('edit').onchange({target:{dataset:{stage:'2'},value:states[2]}})");
- run("$('phone').onchange({target:{value:'1'.repeat(9)}})");
- assert(!run("JSON.stringify(book)+exportCsv(book)+$('draft').value").includes('1'.repeat(9)));
- const r=reload();
- assert.equal(r("current().scores[2]"),5);
- assert.equal(r("current().stages[2]===states[2]"),true);
- const before=r('JSON.stringify(book)');
- await load(r,'corrupt.json',before.slice(0,-10));
- assert.equal(r('JSON.stringify(book)'),before);
- await load(r,'corrupt.csv','a,b,c');
- assert.equal(r('JSON.stringify(book)'),before);
- await load(r,'restore.csv',run('exportCsv')(sample));
- assert.equal(r('exportCsv(book)'),run('exportCsv')(sample));
- const web=reload('https:');
- assert.equal(web("book"),null);
- await load(web,'mock.json',JSON.stringify(sample));
- assert.equal(web("book"),null);
- r("$('erase').onclick()");
- assert.equal(storage.size,0);
- console.log('Mock DOM events, 4-person team, 15/15, reloading, contact isolation, imports, corrupt-file non-overwrite, file:// gating, erase all passed.');
-})().catch(()=>{console.error('Event integration failure');process.exitCode=1});
+test().catch(()=>{console.error('Private test failed.');process.exitCode=1})
