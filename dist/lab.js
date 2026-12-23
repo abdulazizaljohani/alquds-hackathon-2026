@@ -1,5 +1,5 @@
 /* Student HTML lab. Only trusted static UI uses innerHTML. The preview is
- * discarded on edit. The teacher's offline dashboard never loads this file. */
+ * discarded on edit. No student source is inserted into the parent document. */
 (() => {
   'use strict';
   const maxSize = 1024 * 1024;
@@ -13,6 +13,16 @@
       '<title>معاينة معزولة · مختبر القدس</title><style>body{margin:0}iframe{display:block;border:0;width:100%;height:100vh;height:100dvh}</style>' +
       '<iframe title="معاينة التطبيق" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + escaped(documentHTML) + '"></iframe></html>';
   }
+  window.previewSubmission = (root,html) => {
+    if(typeof html!=='string' || new Blob([html]).size>maxSize) return;
+    const frame=document.createElement('iframe');
+    if(!('sandbox' in frame && 'srcdoc' in frame)) return;
+    frame.title='معاينة تسليم معزولة';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.referrerPolicy='no-referrer';
+    frame.srcdoc=wrapper(header(policy)+html);
+    root.append(frame);
+  };
   const sample = `<!doctype html>
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
@@ -38,6 +48,7 @@
   const editors = new Map();
   window.renderLab = function renderLab(root, ctx) {
     const {team, section, app, role, stage, toast, copy} = ctx;
+    if(!window.QudsAccess.canUse(ctx.student))return;
     const ownerKey = JSON.stringify([section, team, role]);
     const draftKey = 'quds.lab.v1.' + JSON.stringify([section, team, role, stage]);
     root.innerHTML = `
@@ -57,7 +68,6 @@
             <p class="lab-status" role="status" data-info></p>
             <div class="lab-actions">
               <button class="lab-main" type="button" data-run>تشغيل المعاينة</button>
-              <button type="button" data-save>حفظ <bdi>index.html</bdi></button>
             </div>
             <p class="lab-hint">احفظ الملف قبل إغلاق الصفحة أو تحديثها. جرّب فقط كودًا تثق به، ولا تُدخل بيانات شخصية فيه.</p>
           </section>
@@ -69,7 +79,10 @@
             <div class="lab-screen" data-preview>
               <div class="lab-empty"><bdi aria-hidden="true" dir="ltr">&lt;/&gt;</bdi><strong>تطبيقك يظهر هنا</strong><span>الصق الكود، ثم شغّل المعاينة.</span></div>
             </div>
-            <button type="button" data-expand disabled>فتح المعاينة في نافذة مستقلة</button>
+            <div class="lab-actions preview-buttons">
+              <button type="button" data-expand disabled>فتح بصفحة مستقلة</button>
+              <button type="button" data-save>حفظ HTML · <bdi>index.html</bdi></button>
+            </div>
             <p class="lab-hint">المعاينة معزولة. قد تتعطل ميزات التخزين واتصال الشبكة والكاميرا داخلها.</p>
           </section>
         </div>
@@ -86,18 +99,20 @@
             <div>
               <p class="lab-report" data-report></p>
               <div class="lab-actions">
-                <button type="button" class="lab-main" data-copy>نسخ تقرير التسليم</button>
+                <a class="lab-wa" data-whatsapp target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">فتح مسودة واتساب للمعلم</a>
+                <button type="button" data-copy>نسخ تقرير التسليم</button>
                 <button type="button" data-reset>مسح المسودة</button>
               </div>
-              <p class="lab-hint">انسخ النص والصقه في محادثة المعلم ثم أرفق ملفاتك بنفسك. لا تُرسل البوابة أي شيء تلقائيًا.</p>
+              <p class="lab-hint">عند الضغط يُفتح واتساب بنص التقرير المعروض فقط. راجعه وأرفق الملف والفيديو بنفسك. لا إرسال تلقائيًا.</p>
             </div>
           </div>
         </section>
+        <section class="lab-card" data-submission></section>
       </div>`;
     const el = name => root.querySelector('[data-' + name + ']');
     const code = el('code'), info = el('info'), preview = el('preview');
     const empty = preview.firstElementChild;
-    el('identity').textContent = 'فريق ' + team + ' · ' + app;
+    el('identity').textContent = 'فريق ' + team + ' · ' + app + ' · ' + stage;
     code.value = editors.get(ownerKey) || '';
     let current = '';
     function stop() {
@@ -205,6 +220,7 @@
       const items = inventory.map((_,i) => i).filter(i => checks[i].checked);
       const choice = helpField.selectedIndex;
       report.textContent = ['تقرير هاكاثون ثانوية القدس 2026', 'الشعبة ' + section + ' · الفريق ' + team, app, 'الدور — ' + role, 'المحطة — ' + stage, 'المنجز — ' + (items.map(i => inventory[i]).join('، ') || 'لم يُحدّد بعد'), help[choice]].join('\n');
+      el('whatsapp').href = 'https://wa.me/966550039643?text=' + encodeURIComponent(report.textContent);
       saved.textContent = 'محفوظة محليًا';
       try {
         if (persist) localStorage.setItem(draftKey, JSON.stringify({items, help:choice}));
@@ -212,6 +228,7 @@
       } catch { saved.textContent = 'تعذّر الحفظ المحلي. انسخ التقرير.'; }
     }
     update(false);
+    if(ctx.student)window.QudsAccess.submission(el("submission"),ctx.student,source);
     el('copy').onclick = async () => {
       try {
         if (await copy(report.textContent)) return;

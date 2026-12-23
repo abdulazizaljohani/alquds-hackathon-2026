@@ -1,0 +1,114 @@
+{
+  "version": 3,
+  "announcement": "kickoff",
+  "teams": [
+    {
+      "team": 1,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 2,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 3,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 4,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 5,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 6,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 7,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 8,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 9,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 10,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 11,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    },
+    {
+      "team": 12,
+      "steps": [
+        false,
+        false,
+        false
+      ],
+      "release": 0
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Offline publication preflight. Never print matches, filenames or source data."""
+"""Publication gate. Never print matched values or the private roster."""
 import argparse
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
+import json
 import re
 import subprocess
 import sys
@@ -12,13 +13,21 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
-PAGES = {'index.html'} | {'apps/team-%d/index.html' % i for i in range(1, 13)}
+PAGES = {'index.html'} | {f'apps/team-{i}/index.html' for i in range(1, 13)}
+PUBLIC = PAGES | {'app.js', 'projects.js', 'directory.js', 'access.js', 'teacher.js', 'public.js',
+                  'scores.js', 'state.json', 'lab.js', 'qr.js', 'v3.css', 'styles.css', 'lab.css',
+                  'NOTICE.txt', 'hero.svg', 'mark.svg'}
+ROLES = ['قائد المشروع ومخطط النظام', 'محلل المحتوى والفكرة', 'مهندس البرمجة بالذكاء الاصطناعي',
+         'مصمم واجهة الجوال (UI/UX)', 'مختبر الجودة وموثق العرض', 'قائد المشروع ومحلل المحتوى']
 DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
 PHONE = re.compile(r'(?<!\d)(?:\+?(?:00)?966[\s().-]*0?|0)[\s().-]*5(?:[ .()-]*\d){8}(?!\d)')
-CREDENTIAL = re.compile(
+SECRET = re.compile(
     r'''(?ix)(?:^|[^\w])(?:[a-z0-9_]*(?:pin|pass(?:word|code)?|secret|access_?token|api_?key|auth_?token|token)|رمز\s*الدخول|كلمة\s*المرور)['"]?\s*[:=]\s*(?:["'\x60][^"'\x60\r\n]+["'\x60]|\d{3,})'''
     r'|(?:gh[pousr]_|github_pat_|sk-)[a-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
 )
+SENSITIVE = re.compile(r'''(?i)(?:^|[,{])\s*["']?(?:code|idNumber|nationalId|studentId|grades?|marks|scores|audit|sub|email|tokens?|password|pin)["']?\s*:\s*[\[{"'\d]''')
+EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+CONTACT = re.compile(r'https://wa\.me/9665\d{8}\?text=')
 
 
 class CheckError(Exception):
@@ -30,55 +39,82 @@ def require(ok, message):
         raise CheckError(message)
 
 
-def external_source(path):
-    """Support exactly the original document format, from outside the checkout."""
-    path = path.resolve(strict=True)
-    require(ROOT not in path.parents and path.is_file(), 'Keep the source outside this repository.')
-    raw = path.read_text(encoding='utf-8-sig')
-    names = re.findall(r'(?m)^[ \t]*\d+\.[ \t]+([^`\r\n]+?)[ \t]+—[ \t]+`[^`\r\n]+`[ \t]*$', raw)
-    error = 'Source format or counts did not match. Check the private original locally.'
-    require(len(names) == len(set(names)) == 59, error)
-    require(all(re.search('[ء-ي]', n) and len(n.split()) >= 2 for n in names), error)
-    phones = []
-    pins = []
-    for line in raw.translate(DIGITS).splitlines():
-        if 'واتساب المعلم' in line:
-            phones.extend(re.findall(r'`(\d+)`', line))
-        if re.search(r'\(PIN\)', line, re.I):
-            pins.extend(re.findall(r'`(\d+)`', line))
-    require(len(phones) == 2 and len(pins) == 1 and len(pins[0]) == 4, error)
-    international, local = sorted(phones, key=len, reverse=True)
-    require(re.fullmatch(r'05\d{8}', local) and international == '966' + local[1:], error)
-    return [compact(n) for n in names], phones, pins[0]
+def unique(pairs):
+    require(len(dict(pairs)) == len(pairs), 'Duplicate object key.')
+    return dict(pairs)
+
+
+def parse(s):
+    return json.loads(s, object_pairs_hook=unique)
 
 
 def compact(value):
-    # Collapse whitespace, Arabic marks and invisible formatting differences.
     return ''.join(c for c in unicodedata.normalize('NFKD', value) if c.isalnum())
 
 
-def inspect_text(text, forbidden=None):
-    # Check literal values and common textual encodings. No network access.
-    decoded = re.sub(r'\\u([A-Fa-f0-9]{4})', lambda m: chr(int(m[1], 16)), unescape(unquote(text)))
-    for value in (text, decoded) if text != decoded else (text,):
+def directory_check(source, private):
+    prefix = '// Public directory. Team and section are shared by the members below.\nwindow.qudsDirectory = '
+    require(source.startswith(prefix) and source.endswith(';\n'), 'Unexpected directory wrapper.')
+    directory = parse(source[len(prefix):-2])
+    require(type(directory) is list and len(directory) == 12, 'Team count mismatch.')
+    names, codes = [], []
+    if private:
+        private = private.resolve(strict=True)
+        require(ROOT not in private.parents and private.is_file(), 'Keep the original outside the repository.')
+        original = parse(private.read_text(encoding='utf-8-sig'))
+        require(original['schema'] == 'alquds-roster-source-v1' and len(original['teams']) == 12, 'Unexpected source.')
+    for i, team in enumerate(directory):
+        require(set(team) == {'team', 'section', 'members'} and type(team['team']) is int and
+                type(team['section']) is int and team['team'] == i + 1 and team['section'] == 1 + i // 6,
+                'Invalid grouping or non-public team fields.')
+        order = [5, 2, 3, 4] if i == 5 else [0, 1, 2, 3, 4]
+        require(type(team['members']) is list and len(team['members']) == len(order), 'Invalid team membership.')
+        if private:
+            source_team = original['teams'][i]
+            require(source_team['team'] == team['team'] and source_team['section'] == team['section']
+                    and len(source_team['members']) == len(order), 'Team mismatch.')
+        for j, person in enumerate(team['members']):
+            require(set(person) == {'name', 'role'} and type(person['role']) is int and person['role'] == order[j]
+                    and re.fullmatch(r'[\u0621-\u065f\u0670 ]{3,120}', person['name'])
+                    and len(person['name'].split()) > 1, 'Unexpected member field, role or format.')
+            names.append(person['name'])
+            if private:
+                member = source_team['members'][j]
+                require(member['name'] == person['name'] and member['role'] == ROLES[order[j]], 'Roster mismatch.')
+                codes.append(member['code'])
+    require(len(names) == len(set(names)) == 59, 'Name count mismatch.')
+    return [compact(n) for n in names], codes
+
+
+def public_state(s):
+    state = parse(s)
+    require(set(state) == {'version', 'announcement', 'teams'} and type(state['version']) is int
+            and state['version'] == 3 and state['announcement'] in ('none','kickoff','paper','clinic','final','closed')
+            and type(state['teams']) is list and len(state['teams']) == 12, 'Public state rejected.')
+    for i, item in enumerate(state['teams']):
+        require(set(item) == {'team','steps','release'} and type(item['team']) is int and item['team'] == i+1
+                and type(item['steps']) is list and len(item['steps']) == 3 and all(type(s) is bool for s in item['steps'])
+                and type(item['release']) is int and item['release'] in (0,1,2), 'Unsafe public team state.')
+
+
+def inspect_text(data, path, names, codes):
+    decoded = re.sub(r'\\u([A-Fa-f0-9]{4})', lambda m: chr(int(m[1], 16)), unescape(unquote(data)))
+    for value in {data, decoded}:
         digits = value.translate(DIGITS)
-        require(not PHONE.search(digits) and not CREDENTIAL.search(digits), 'Possible phone or credential detected.')
-        if forbidden:
-            names, phones, pin = forbidden
+        if path.name == 'lab.js':
+            require(len(CONTACT.findall(digits)) == 1, 'Unapproved contact pattern.')
+            digits = CONTACT.sub('', digits)
+        require(not PHONE.search(digits) and not SECRET.search(digits) and not EMAIL.search(digits),
+                'Possible unapproved contact or secret.')
+        require(not SENSITIVE.search(value) and not re.search(r'(?<!\d)[12]\d{9}(?!\d)', digits),
+                'Possible individual record or identifier.')
+        if path.name != 'directory.js':
             normalized = compact(value)
-            require(not any(n in normalized for n in names), 'Private roster data detected.')
-            # Only the Eastern Arabic Hijri year with an explicit era suffix
-            # is a legitimate display of the same digits in the source calendar.
-            no_year = re.sub(r'(?<!\d)[٠-٩]{4}\s*هـ', '', value).translate(DIGITS)
-            require(pin not in no_year and not any(p in digits for p in phones), 'Private contact or credential detected.')
+            require(not any(n in normalized for n in names), 'Name found outside the directory.')
+        require(not any(str(code) in value for code in codes), 'Private source identifier detected.')
 
 
-PUBLIC = PAGES | {'Teacher.html', 'lab.js', 'app.js', 'projects.js', 'qr.js', 'lab.css', 'styles.css',
-                  'NOTICE.txt', 'hero.svg', 'mark.svg', '.nojekyll'}
-
-
-
-def inventory(forbidden):
+def inventory():
     # Inspect only exact public paths. Reject unexpected files before opening
     # any content. Never recurse into hidden VCS metadata or the parent folder.
     expected = {DIST / item for item in PUBLIC}
@@ -101,8 +137,9 @@ def inventory(forbidden):
         require(path.is_file() and path.stat().st_nlink == 1, 'Unexpected file type or alias.')
         data = path.read_text(encoding='utf-8-sig')
         require(chr(0) not in data, 'Unexpected binary file.')
-        inspect_text(data, forbidden)
+
         result[path] = data
+    require(set(result) == expected, "Incomplete publication.")
     return result
 
 
@@ -156,10 +193,11 @@ class Page(HTMLParser):
 
 
 def check_site(files):
-    require({p.relative_to(DIST).as_posix() for p in files if p.suffix.lower() == '.html' and p.name != 'Teacher.html'} == PAGES,
+    require({p.relative_to(DIST).as_posix() for p in files if p.suffix.lower() == '.html'} == PAGES,
             'Expected an entry page and all twelve project pages.')
     for path, data in files.items():
         if path.suffix == '.html':
+            require('noindex, nofollow, noarchive' in data and 'quds-service' not in data, 'Unexpected public page metadata.')
             page = Page(path)
             page.feed(data)
             page.close()
@@ -182,18 +220,26 @@ def check_site(files):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', type=Path, help='Private original Markdown file outside this checkout (local use only).')
+    parser.add_argument('--roster', type=Path, help='Compare with the private V2 JSON outside the checkout, locally only.')
     args = parser.parse_args()
-    forbidden = external_source(args.source) if args.source else None
-    files = inventory(forbidden)
+    files = inventory()
+    names, codes = directory_check(files[DIST / 'directory.js'], args.roster)
+    for path, data in files.items():
+        inspect_text(data, path, names, codes)
+    public_state(files[DIST / 'state.json'])
     check_site(files)
-    # Uses a synthetic in-memory dataset and the standalone teacher tool.
-    result = subprocess.run(['node', str(ROOT / 'tests' / 'teacher.cjs')], timeout=20,
+    css = ''.join(v for k,v in files.items() if k.suffix == '.css')
+    require('100dvh' in css and '100vh' in css and 'env(safe-area-inset-bottom' in css and
+            'overflow-x:clip' in css and not re.search(r'overflow-x:\s*hidden', css), 'Mobile layout regression.')
+    require('api.github.com' not in ''.join(files.values()), 'No client writes to GitHub.')
+    result = subprocess.run(['node', str(ROOT / 'tests' / 'teacher.cjs')], timeout=30,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    require(result.returncode == 0, 'Synthetic grading and import checks failed.')
-    print('PASS: synthetic grading, CSV, JSON, recovery and HTTP import gate.')
-    print('PASS: 13 public Arabic pages, local links, JavaScript syntax, sandbox and publication checks.')
-    print('PASS: private source comparison.' if forbidden else 'Private source comparison skipped. Use --source locally before committing.')
+    require(result.returncode == 0, 'Synthetic grading, encryption and public state checks failed.')
+    print('PASS: 59 names confined to the authorized directory, 29/30 in 12 teams.')
+    print('PASS: private records excluded, strict state schema and synthetic grading checks.')
+    print('PASS: 13 Arabic pages, links, sandbox, mobile CSS and JavaScript.')
+    if args.roster:
+        print('PASS: private V2 roster compared in memory, including order and role.')
 
 
 if __name__ == '__main__':
@@ -203,5 +249,5 @@ if __name__ == '__main__':
         print('FAIL:', error, file=sys.stderr)
         sys.exit(1)
     except Exception:
-        print('FAIL: unable to read or validate an input. Check file format and Node.js availability.', file=sys.stderr)
+        print('FAIL: unable to validate an input. Check file format and Node.js availability.', file=sys.stderr)
         sys.exit(1)

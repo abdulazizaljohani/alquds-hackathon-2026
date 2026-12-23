@@ -1,0 +1,25 @@
+name: Validate school portal
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check public files, grading and reports
+        run: |
+          python3 -B tests/check.py
+          node scripts/daily-report.mjs
+      - name: Test the isolated authorization and version history service
+        run: |
+          npm ci --prefix server --ignore-scripts --no-audit --no-fund
+          npm --prefix server test
