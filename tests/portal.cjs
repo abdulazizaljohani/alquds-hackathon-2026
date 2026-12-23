@@ -44,14 +44,24 @@ async function verify(name,type){
    requests.push([r.method(),new URL(r.url()).pathname,new URL(r.url()).search])
   })
   const widths=async label=>{
-    await p.evaluate(()=>document.fonts.ready.then(()=>true))
+    await p.evaluate(async()=>{
+      await document.fonts.ready
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))
+    })
     const dims=await p.evaluate(()=>({
       width:innerWidth,height:innerHeight,
       overflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth,
       small:[...document.querySelectorAll('input,select,textarea')].some(el=>parseFloat(getComputedStyle(el).fontSize)<16),
       clip:getComputedStyle(document.body).overflowX
     }))
-    check(dims.overflow===0,'overflow '+label+' '+dims.overflow)
+    if(dims.overflow){
+      const boxes=await p.evaluate(()=>[...document.querySelectorAll('body *')].flatMap(e=>{
+        const r=e.getBoundingClientRect()
+        return r.left < -0.5 || r.right > innerWidth+0.5 ? [[e.localName,e.id,Math.round(r.left),Math.round(r.right)]] : []
+      }).slice(0,8))
+      assert.fail('overflow '+label+' '+JSON.stringify({dims,boxes}))
+    }
+    check(dims.overflow===0,'zero horizontal overflow')
     check(!dims.small,'small field '+label)
     check(dims.clip==='clip','clip '+label)
     if(label==='home'&&results.widths.length<5)results.widths.push([dims.width,dims.height,dims.overflow])
@@ -80,6 +90,15 @@ async function verify(name,type){
   for (const [width,height] of [[320,720],[360,800],[1280,850],[390,844]]) {
    await p.setViewportSize({width,height});await widths('home')
    if(width===320)await shot('narrow')
+   if(width<=390){
+    const controls=await p.locator('.mast-row').evaluate(el=>[...el.querySelectorAll('.school,nav a')].every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().left>=0&&e.getBoundingClientRect().right<=innerWidth))
+    check(controls,'fit school and navigation at '+width)
+    if(preview){
+     const style=await p.addStyleTag({content:'html{font-family:"DejaVu Sans",sans-serif!important}'})
+     await widths('alternate Arabic font')
+     await style.evaluate(el=>el.remove())
+    }
+   }
   }
   phase='team and role'
   await p.selectOption('#team','1')
