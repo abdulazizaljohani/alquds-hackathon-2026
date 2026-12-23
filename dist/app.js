@@ -109,7 +109,7 @@ function guide(teacher=false){
  <p>${teacher?'12 فريقًا في شعبتين · 29 طالبًا في الأولى و30 في الثانية.':'اختر دورك، ابنِ تطبيقًا مع فريقك، ثم اختبروه وسلّموه من الجوال.'}</p></div>${teacher?'<button class="btn outline" data-share="0">'+icon('qr')+'مشاركة البوابة</button>':start()}</section>
  ${teacher?`<article class="card guide"><h2>لوحة الرصد على جهازك</h2>
  <p>نزّل اللوحة الفارغة وافتح الملف المحفوظ على حاسوبك الخاص. استورد السجل الخاص الذي تسلّمته بشكل منفصل. لا ترفعه إلى موقع المدرسة.</p>
- <div class="actions"><a class="btn main" href="Teacher.html" download="Teacher.html">${icon('send')}تنزيل لوحة المعلم</a><a class="btn outline" href="Teacher.html" target="_blank" rel="noopener">تجربة ببيانات اصطناعية</a></div>
+ <div class="actions"><a class="btn main" href="Teacher.html" data-teacher-file download="Teacher.html">${icon('send')}تنزيل لوحة المعلم</a><a class="btn outline" href="Teacher.html" target="_blank" rel="noopener">تجربة ببيانات اصطناعية</a></div>
  <p class="meta">استخدم الملف نفسه في المتصفح نفسه، واحفظ نسخة JSON بعد كل حصة. تصدير CSV مهيأ لفتح الدرجات ومراجعتها قبل نقلها إلى نور.</p></article>
  <article class="card guide"><h2>خطة الحصص</h2>${['الأربعاء 23 · شكّل الفرق وثبّت الأدوار.','الأحد 27 · راجع المخطط والأدوار وارصد 5 درجات.','الثلاثاء 29 · اختبر النسخة التجريبية وافتح عيادة الكود.','الخميس 31 · استلم الملف وفيديو الدقيقة واسأل كل طالب 20 ثانية.'].map(x=>`<p>${x}</p>`).join('')}</article>`:
  `<section class="trio">${[['people','اختر فريقك','حدّد شعبتك وفريقك ودورك. ستجد المطلوب منك ودليله.'],['spark','حوّل الفكرة إلى كود','انسخ أمر مشروعك والصقه بنفسك في Gemini أو ChatGPT.'],['lab','اختبر وسلّم','جرّب الكود في المختبر. احفظ الملف وانسخ تقريرك وأرفق الفيديو.']].map(([i,t,d])=>`<article class="card"><span class="tile c1">${icon(i)}</span><h2>${t}</h2><p>${d}</p></article>`).join('')}</section>`}
@@ -198,6 +198,23 @@ function work(lab=false){
 }
 $('#nav').innerHTML=Object.entries(screens).map(([i,t])=>`<a href="#${i}">${icon(i)}${t}</a>`).join('')
 $('#teach').insertAdjacentHTML('afterbegin',icon('book'))
+
+ // Prepare a same-origin offline copy in advance so the native download stays
+ // inside the user's click gesture, including in a mobile browser.
+ let teacherBlob
+ function prepareTeacher(){
+  const link=$('[data-teacher-file]')
+  if(!link||location.protocol==='file:')return
+  if(teacherBlob){link.href=teacherBlob;return}
+  fetch('Teacher.html',{credentials:'omit',redirect:'error'}).then(async response=>{
+   if(!response.ok)throw Error()
+   const content=await response.text()
+   if(!content.includes('alquds-grades-v1')||!content.includes('Content-Security-Policy'))throw Error()
+   teacherBlob=URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}))
+   link.href=teacherBlob
+  }).catch(()=>{ /* The static download link works without a Blob. */ })
+ }
+
 function render(){
  const hash=location.hash.slice(1)
  if(hash==='content'){main.focus();return}
@@ -210,6 +227,7 @@ function render(){
    else a.removeAttribute('aria-current')
  })
  main.innerHTML=({home,guide,teacher:()=>guide(true),apps:()=>storefront(),cup,task:()=>work(),lab:()=>work(true)})[route]()
+ if(route==='teacher')prepareTeacher()
  document.title=route==='home'?'هاكاثون ثانوية القدس 2026':`${main.querySelector('h1').innerText} · ثانوية القدس`
  if(route==='lab'&&team)window.renderLab($('#lab'),{team,section,app:projects[team-1].title,role:roles[role][0],stage:stages[stage][3],copy,toast})
  main.focus({preventScroll:true});scrollTo(0,0)

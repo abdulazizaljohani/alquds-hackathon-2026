@@ -187,6 +187,11 @@ def main():
     forbidden = external_source(args.source) if args.source else None
     files = inventory(forbidden)
     check_site(files)
+    # Uses a synthetic in-memory dataset and the standalone teacher tool.
+    result = subprocess.run(['node', str(ROOT / 'tests' / 'teacher.cjs')], timeout=20,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    require(result.returncode == 0, 'Synthetic grading and import checks failed.')
+    print('PASS: synthetic grading, CSV, JSON, recovery and HTTP import gate.')
     print('PASS: 13 public Arabic pages, local links, JavaScript syntax, sandbox and publication checks.')
     print('PASS: private source comparison.' if forbidden else 'Private source comparison skipped. Use --source locally before committing.')
 
