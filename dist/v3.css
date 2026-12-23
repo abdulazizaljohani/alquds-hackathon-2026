@@ -32,6 +32,11 @@ body.student,body.project-page{min-height:100vh;min-height:100dvh;margin:0;backg
 .choose>div,.listing>*,.listing>a>div,.board>section{min-width:0}
 .select-label{display:block;font-weight:700;margin:0 0 6px}
 .select-box{position:relative;min-width:0}
+/* WebKit paints the native selected title outside its box with some Arabic fonts.
+   Keep the focus ring on the wrapper. The full project title remains in h1. */
+.choose .select-box{overflow:clip;border-radius:12px}
+.choose .select-box:focus-within{outline:3px solid #ca9134;outline-offset:2px}
+.choose select{overflow:clip;white-space:nowrap}
 .select-box:after{content:"";position:absolute;top:calc(50% - 7px);left:17px;width:8px;height:8px;transform:rotate(45deg);border-bottom:2px solid #22604a;border-right:2px solid #22604a;pointer-events:none}
 .student select,.student input,.student textarea,.project-page input{font-size:max(16px,1rem);min-width:0;scroll-margin-block:26px}
 .student select{appearance:none;-webkit-appearance:none;display:block;width:100%;text-overflow:ellipsis;padding:10px 13px 10px 35px;font-weight:600;border:1px solid #adc5b9;background:#fcfefd;color:#074835;min-height:50px;cursor:pointer}
@@ -97,7 +102,7 @@ body.student,body.project-page{min-height:100vh;min-height:100dvh;margin:0;backg
  .hero4 h1:not(:only-child){overflow-wrap:anywhere}
  .sheet{margin:12px 0;padding:16px}.signal{gap:10px;padding:10px 12px}.signal small{font-size:.86rem}
  .gallery,.board,.choose.paired{grid-template-columns:minmax(0,1fr)}.choose{margin-top:12px;gap:10px}
- .choose.paired>div{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px;align-items:center}.paired .select-label{margin:0;font-size:.9rem}
+ .choose.paired>div{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px;align-items:center}.paired .select-label{margin:0;font-size:.9rem}
  .piece summary{padding:14px 17px;min-height:56px;gap:10px}
  .next,.my-work{margin-top:15px;padding-top:14px}.inside{padding:0 16px 16px}.dates li{display:grid}
  .filter h2{font-size:1.06rem}.listing{padding:14px}.listing>a{gap:10px}.listing h3{font-size:1rem}
@@ -120,6 +125,7 @@ body.student,body.project-page{min-height:100vh;min-height:100dvh;margin:0;backg
  .student #nav a .ico{flex:none}
 }
 @media(max-width:359px){
+ .choose.paired>div{grid-template-columns:minmax(0,1fr);gap:3px}
  .student #nav a{flex-direction:column;gap:2px;line-height:1.35}
 }
 @media(max-height:510px){.student .mast{position:static}#lab textarea{max-height:42dvh}}

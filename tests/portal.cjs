@@ -28,7 +28,11 @@ async function verify(name,type){
     if(url.protocol==='blob:')return route.continue()
     const pathname=url.pathname.replace(/\/$/,'/index.html')
     if(!/^\/(?:apps\/team-\d+\/)?[A-Za-z0-9.-]+\.(?:html|svg|js|css|json)$/.test(pathname))return route.fulfill({status:404})
-    await route.fulfill({path:path.join(__dirname,'../dist',pathname)})
+    const file=path.join(__dirname,'../dist',pathname)
+    if(process.env.QUDS_WIDE_TEST&&pathname==='/v3.css')return route.fulfill({
+     contentType:'text/css',body:require('node:fs').readFileSync(file,'utf8')+'\nhtml{font-family:"DejaVu Sans",sans-serif!important}'
+    })
+    await route.fulfill({path:file})
    })
   }
   context.setDefaultTimeout(preview?10000:20000)
@@ -115,7 +119,15 @@ async function verify(name,type){
   for(let team=1;team<=12;team++){
    await p.selectOption('#team',''+team)
    check(await p.locator('#role option').count()===(team===6?5:6),'role count')
-   await widths('team')
+   await widths('team '+team)
+   const title=await p.locator('#team').evaluate(el=>el.selectedOptions[0].textContent.split(' · ')[1])
+   check((await p.innerText('h1')).trim()===title,'full project title '+team)
+   if(preview){
+    const style=await p.addStyleTag({content:'html{font-family:"DejaVu Sans",sans-serif!important;font-size:18px!important}'})
+    await widths('wide team '+team)
+    if(team===10)await shot('long-title')
+    await style.evaluate(el=>el.remove())
+   }
   }
   await p.selectOption('#team','1')
   phase='local preview'
