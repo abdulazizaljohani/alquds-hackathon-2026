@@ -1,0 +1,9 @@
+.openai/
+node_modules/
+*.json
+*.csv
+*.private.*
+*.zip
+.env*
+__pycache__/
+.DS_Store
