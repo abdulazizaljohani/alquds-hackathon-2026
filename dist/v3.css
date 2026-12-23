@@ -27,8 +27,8 @@ body.student,body.project-page{min-height:100vh;min-height:100dvh;margin:0;backg
 .signal small{color:#76521d}
 .signal b,.next b{font-size:1rem}
 #announcement:not(:empty){color:var(--green);margin:10px 0;padding-inline-start:10px;border-inline-start:3px solid var(--gold)}
-.choose{display:grid;gap:14px;margin-top:16px}
-.choose.paired{grid-template-columns:1fr 1fr}
+.choose{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:16px}
+.choose.paired{grid-template-columns:repeat(2,minmax(0,1fr))}
 .choose>div,.listing>*,.listing>a>div,.board>section{min-width:0}
 .select-label{display:block;font-weight:700;margin:0 0 6px}
 .select-box{position:relative;min-width:0}
@@ -110,6 +110,17 @@ body.student,body.project-page{min-height:100vh;min-height:100dvh;margin:0;backg
  .sheet{padding:13px}.listing .tile{width:38px;height:38px}.piece summary{padding-inline:13px}
  .hero4 small{font-size:.8rem}.my-work h2{font-size:1rem}.due{line-height:1.8}.bar4{gap:5px}
  .student .dialog,.inside{padding-inline:12px}
+}
+@media(max-width:500px){
+ .mast-row{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,59fr)}
+ .school{min-width:0;white-space:normal;line-height:1.4}
+ .school span{min-width:0;overflow-wrap:anywhere}
+ .student #nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;width:100%}
+ .student #nav a{padding:4px 1px;gap:4px;white-space:normal;overflow-wrap:anywhere}
+ .student #nav a .ico{flex:none}
+}
+@media(max-width:359px){
+ .student #nav a{flex-direction:column;gap:2px;line-height:1.35}
 }
 @media(max-height:510px){.student .mast{position:static}#lab textarea{max-height:42dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
