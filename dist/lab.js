@@ -14,6 +14,32 @@
       '<iframe title="معاينة التطبيق" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + escaped(documentHTML) + '"></iframe></html>';
   }
 
+  // Keep this transport compatible with the delivery form. No credentials,
+  // identities, version or receipt fields belong in a portable local draft.
+  const format='quds-project-v1', maxKit=6500000;
+  function directLink(raw){
+    if(!raw)return true;
+    try{
+      const u=new URL(raw);
+      return raw.length<=1500&&raw.startsWith('https://')&&u.protocol==='https:'&&u.hostname.includes('.')
+        &&!u.username&&!u.password&&!u.search&&!u.hash&&!u.port&&!/[\\\s@?#\u0000-\u001f\u007f]/.test(raw)
+        &&!/\/apps\/team-\d+\/?(index\.html)?$/i.test(u.pathname);
+    }catch{return false}
+  }
+  function problem(d,team){
+    if(!d||typeof d!=='object'||Array.isArray(d)||d.format!==format||
+       Object.keys(d).sort().join('|')!=='format|html|idea|team|url'||
+       !Number.isInteger(d.team)||d.team<1||d.team>12||
+       [d.idea,d.url,d.html].some(v=>typeof v!=='string'))return 'اختر حزمة مشروع صالحة من بوابة القدس.';
+    if(d.team!==team)return 'الحزمة تخص فريقًا آخر. اختر فريقها أولًا.';
+    if(d.idea.length>800)return 'اختصر الفكرة إلى 800 حرف.';
+    if(/@|#join[=/]|[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e]/.test(d.idea))return 'أزل بيانات الاتصال والدعوات من الفكرة.';
+    if(!directLink(d.url))return 'أضف رابط HTTPS مباشرًا دون رموز أو معاملات أو رابط بطاقة الفريق.';
+    if(new Blob([d.html]).size>maxSize)return 'الحد الأقصى لملف HTML هو 1 ميغابايت.';
+    if(d.html&&(!/<[a-z][a-z0-9:-]*[\s/>]/i.test(d.html)||d.html.includes('\0')))return 'راجع كود HTML قبل الحفظ.';
+    if(!d.idea.trim()&&!d.url&&!d.html)return 'اكتب الفكرة أو أضف رابطًا أو ملفًا.';
+    return '';
+  }
   const editors=new Map();
   window.renderLab=(root,team,icon)=>{
     root.innerHTML=`<p>افتح ملفًا أو الصق الكود. لن يُرفع أي شيء.</p>
@@ -24,17 +50,34 @@
       <button type="button" class="btn outline" data-save hidden>${icon('send')}حفظ الملف</button></div>
       <p class="status" role="status"></p><div data-screen></div>
       <div class="actions" data-controls hidden><button type="button" class="btn outline" data-expand>صفحة مستقلة</button>
-       <button type="button" class="mini" data-stop aria-label="إيقاف المعاينة">${icon('close')}</button></div>`;
+       <button type="button" class="mini" data-stop aria-label="إيقاف المعاينة">${icon('close')}</button></div>
+      <details id="kit"><summary>${icon('task')}حزمة الفريق ${team}</summary>
+       <div class="kit-body">
+        <small>احفظ الفكرة والرابط والكود في ملف JSON قبل تحديث الصفحة. لا يُرسل الملف إلى المعلّم.</small>
+        <label>فكرة المشروع<textarea data-idea maxlength="800" rows="3" autocomplete="off" placeholder="ما المشكلة التي يحلّها تطبيقكم؟"></textarea></label>
+        <label>رابط المشروع<input type="url" data-url dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1500" placeholder="https://"></label>
+        <div class="actions"><button type="button" class="btn main" data-export-kit>${icon('send')}تصدير</button>
+        <button type="button" class="btn outline" data-import-kit>استيراد</button></div>
+        <input type="file" hidden data-kit-file accept=".json,application/json">
+        <p data-kit-state class="status" role="status"></p>
+       </div>
+      </details>`;
     const el=name=>root.querySelector('[data-'+name+']');
     const code=el('editor'),file=el('file'),info=root.querySelector('.status'),preview=el('screen');
-    code.value=editors.get(team)||'';
+    const idea=el('idea'),url=el('url'),kitFile=el('kit-file'),state=el('kit-state');
+    const draft=()=>({format,team,idea:idea.value,url:url.value,html:code.value});
+    const existing=editors.get(team);
+    if(existing){code.value=existing.html;idea.value=existing.idea;url.value=existing.url}
+    const note=(text,error=false)=>{state.textContent=text;state.toggleAttribute('data-error',error)};
+    const remember=()=>{note('');editors.set(team,draft())};
+    idea.oninput=url.oninput=remember;
     let current='';
     function stop(){preview.replaceChildren();current='';el('controls').hidden=true;info.textContent=''}
     window.stopQudsLab=stop;
     function changed(){
       stop();
-      if(new Blob([code.value]).size>maxSize){info.textContent='الحد الأقصى 1 ميغابايت.';el('save').hidden=true;editors.delete(team);return}
-      editors.set(team,code.value);el('save').hidden=!code.value.trim();
+      remember();el('save').hidden=!code.value.trim();
+      if(new Blob([code.value]).size>maxSize){info.textContent='الحد الأقصى 1 ميغابايت.';el('save').hidden=true;return}
       if(code.value.trim())info.textContent='احفظ الملف قبل تحديث الصفحة.';
     }
     changed();
@@ -75,19 +118,40 @@
       if (window.innerWidth < 760) preview.scrollIntoView({block:'center'});
     };
     el('stop').onclick = () => { stop(); info.textContent = 'توقفت المعاينة.'; };
-    function saveBlob(content, expand) {
-      const blob = new Blob([content], { type: expand ? 'text/html;charset=utf-8' : 'application/octet-stream' });
+    function saveBlob(content, expand, name) {
+      const blob = new Blob([content], { type: expand ? 'text/html;charset=utf-8' : name ? 'application/json;charset=utf-8' : 'application/octet-stream' });
       const link = document.createElement('a');
       const url = URL.createObjectURL(blob);
       link.href = url;
       link.rel = 'noopener noreferrer';
       if (expand) link.target = '_blank';
-      else link.download = 'index.html';
+      else link.download = name || 'index.html';
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
+    el('export-kit').onclick=()=>{
+      const data=draft(),error=problem(data,team);
+      if(error)return note(error,true);
+      saveBlob(JSON.stringify(data,null,2),false,'quds-team-'+team+'.json');
+      note('جُهّز ملف الحزمة للحفظ على جهازك.');
+    };
+    el('import-kit').onclick=()=>kitFile.click();
+    kitFile.onchange=async()=>{
+      const f=kitFile.files?.[0];kitFile.value='';if(!f)return;
+      if(!f.size||f.size>maxKit||!/\.json$/i.test(f.name))return note('اختر ملف JSON حتى 6.5 ميغابايت.',true);
+      let data;
+      try{data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer()))}
+      catch{return note('تعذّرت قراءة الحزمة. اختر ملف JSON صالحًا.',true)}
+      if(!code.isConnected)return;
+      const error=problem(data,team);
+      if(error)return note(error,true);
+      if((idea.value||url.value||code.value)&&!window.confirm('استبدال مسودة هذا الفريق بمحتوى الحزمة؟'))return;
+      idea.value=data.idea;url.value=data.url;code.value=data.html;
+      changed();
+      note('استُعيدت الحزمة على جهازك دون تشغيل أو إرسال.');
+    };
     el('expand').onclick = () => { if (current) saveBlob(current, true); };
     el('save').onclick = () => {
       const html = source();
