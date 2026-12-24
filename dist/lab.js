@@ -41,8 +41,8 @@
     return '';
   }
   const editors=new Map();
-  window.renderLab=(root,team,icon)=>{
-    root.innerHTML=`<p>افتح ملفًا أو الصق الكود. لن يُرفع أي شيء.</p>
+  window.renderLab=(root,team,icon,active=false)=>{
+    root.innerHTML=`<p>${active?'أرفق ملف HTML أو اكتب رابط المشروع أدناه.':'افتح ملفًا أو الصق الكود. لن يُرفع أي شيء.'}</p>
       <input type="file" hidden data-file accept=".html,.htm,text/html">
       <button class="btn outline" type="button" data-open>${icon('send')}اختيار ملف HTML</button>
       <textarea dir="ltr" data-editor aria-label="كود HTML" placeholder="<!doctype html>" autocapitalize="off" autocomplete="off" spellcheck="false" rows="5" maxlength="1048576"></textarea>
@@ -51,15 +51,16 @@
       <p class="status" role="status"></p><div data-screen></div>
       <div class="actions" data-controls hidden><button type="button" class="btn outline" data-expand>صفحة مستقلة</button>
        <button type="button" class="mini" data-stop aria-label="إيقاف المعاينة">${icon('close')}</button></div>
-      <details id="kit"><summary>${icon('task')}حزمة الفريق ${team}</summary>
+      <details id="kit" ${active?'open':''}><summary>${icon('task')}${active?'تسليم الفريق':'حزمة الفريق'} ${team}</summary>
        <div class="kit-body">
-        <small>احفظ الفكرة والرابط والكود في ملف JSON قبل تحديث الصفحة. لا يُرسل الملف إلى المعلّم.</small>
+        <small>${active?'التصدير يحفظ نسخة محلية. راجع عملك ثم اضغط «سلّم مشروعك» لإرساله.':'احفظ الفكرة والرابط والكود في ملف JSON قبل تحديث الصفحة. لا يُرسل الملف إلى المعلّم.'}</small>
         <label>فكرة المشروع<textarea data-idea maxlength="800" rows="3" autocomplete="off" placeholder="ما المشكلة التي يحلّها تطبيقكم؟"></textarea></label>
         <label>رابط المشروع<input type="url" data-url dir="ltr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1500" placeholder="https://"></label>
         <div class="actions"><button type="button" class="btn main" data-export-kit>${icon('send')}تصدير</button>
         <button type="button" class="btn outline" data-import-kit>استيراد</button></div>
         <input type="file" hidden data-kit-file accept=".json,application/json">
         <p data-kit-state class="status" role="status"></p>
+        ${active?'<button type="button" class="btn main" data-submit>سلّم مشروعك</button><p role="status" class="status" data-send-state></p>':''}
        </div>
       </details>`;
     const el=name=>root.querySelector('[data-'+name+']');
@@ -69,7 +70,8 @@
     const existing=editors.get(team);
     if(existing){code.value=existing.html;idea.value=existing.idea;url.value=existing.url}
     const note=(text,error=false)=>{state.textContent=text;state.toggleAttribute('data-error',error)};
-    const remember=()=>{note('');editors.set(team,draft())};
+    let edited;
+    const remember=()=>{note('');editors.set(team,draft());edited?.()};
     idea.oninput=url.oninput=remember;
     let current='';
     function stop(){preview.replaceChildren();current='';el('controls').hidden=true;info.textContent=''}
@@ -156,6 +158,18 @@
     el('save').onclick = () => {
       const html = source();
       if (html) saveBlob(html, false);
+    };
+    if(active)return {
+      onEdit:callback=>{edited=callback},
+      read:()=>({idea:idea.value,url:url.value,html:code.value}),
+      proposal(){
+        const error=problem(draft(),team);
+        if(error){note(error,true);return null}
+        return this.read();
+      },
+      discard(){
+        stop();idea.value=url.value=code.value='';edited=null;editors.delete(team);
+      }
     };
   };
 })();

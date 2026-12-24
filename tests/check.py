@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
 PAGES = {'index.html'} | {f'apps/team-{i}/index.html' for i in range(1, 13)}
 PUBLIC = PAGES | {'app.js', 'projects.js', 'directory.js', 'access.js', 'teacher.js', 'public.js',
-                  'scores.js', 'state.json', 'lab.js', 'qr.js', 'v3.css', 'styles.css', 'lab.css',
+                  'scores.js', 'state.json', 'delivery.js', 'lab.js', 'qr.js', 'v3.css', 'styles.css', 'lab.css',
                   'NOTICE.txt', 'hero.svg', 'mark.svg'}
 ROLES = ['قائد المشروع ومخطط النظام', 'محلل المحتوى والفكرة', 'مهندس البرمجة بالذكاء الاصطناعي',
          'مصمم واجهة الجوال (UI/UX)', 'مختبر الجودة وموثق العرض', 'قائد المشروع ومحلل المحتوى']
@@ -200,6 +200,15 @@ def check_site(files):
         value = files[DIST / name]
         require(not re.search(r'QudsTeacher|QudsAccess|qudsDirectory|data-member|chatgpt\.|wa\.me|teacher\.js|access\.js|scores\.js|type="(?:password|email)"|/api/', value, re.I), 'Unexpected private link or account flow.')
     require('التسليم لم يُفتح بعد' in files[DIST / 'app.js'], 'Missing delivery status.')
+    delivery = files[DIST / 'delivery.js']
+    endpoint = 'https://ctffoxgbncavejqjqisj.supabase.co/functions/v1/quds-submit'
+    require('src="delivery.js?' in entry and delivery.count(endpoint) == 1 and delivery.count('https://') == 1,
+            'Unexpected project endpoint.')
+    require(not re.search(r'localStorage|sessionStorage|indexedDB|document\.cookie|console\.|sendBeacon|chatgpt\.|wa\.me|[?&]code=|authorization|apikey|type="email"|supabase_key', delivery, re.I),
+            'Do not persist, log or forward credentials.')
+    require(all(value in delivery for value in ("method:'POST'", "credentials:'omit'", "redirect:'error'", "referrerPolicy:'no-referrer'",
+            "result?.ready===true", "type=\"password\"", "post('login',{code:", "headers['x-quds-session']", "crypto.randomUUID()")),
+            'Check status gate, session transport and retry identity.')
     lab = files.get(DIST / 'lab.js', '')
     require('عند فتحه ستدخل برمز مشروعك فقط' in files[DIST / 'app.js'], 'Missing project access note.')
     require(all(token in lab for token in ('quds-project-v1', 'data-export-kit', 'data-import-kit', 'd.team!==team')),
@@ -233,7 +242,7 @@ def main():
     require(result.returncode == 0, 'Synthetic grading, encryption and public state checks failed.')
     print('PASS: 12 public team choices and role slots only, no named directory or contact links.')
     print('PASS: private records excluded, strict state schema and synthetic grading checks.')
-    print('PASS: 13 Arabic pages, links, sandbox, mobile CSS and JavaScript.')
+    print('PASS: 13 Arabic pages, project access gate, links, sandbox, mobile CSS and JavaScript.')
     if args.roster:
         print('PASS: private source excluded from publication.')
 
