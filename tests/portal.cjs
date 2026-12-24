@@ -73,7 +73,7 @@ async function verify(name,type){
   const shot=async id=>{if(preview&&process.env.QA_DIR)await p.screenshot({path:path.join(process.env.QA_DIR,name+'-'+id+'.png')})}
   const open=async id=>{
    const el=p.locator(id)
-   if(!(await el.evaluate(e=>e.open)))await el.locator('summary').click()
+   if(!(await el.evaluate(e=>e.open)))await el.locator(':scope > summary').click()
    check(await el.evaluate(e=>e.open),'disclosure opened')
   }
   phase='public entry'
@@ -157,6 +157,58 @@ async function verify(name,type){
   check(await p.inputValue('[data-editor]')==='','local editor separated')
   await p.selectOption('#team','1')
   check((await p.inputValue('[data-editor]')).includes('QA'),'session draft recovered')
+  phase='prepare team draft'
+  check((await p.innerText('.signal')).includes('عند فتحه ستدخل برمز مشروعك فقط'),'code not requested before opening')
+  await open('#preview');await open('#kit')
+  const idea='فكرة مشروع تجريبية',url='https://example.invalid/project',html='<html><body>محتوى تجريبي</body></html>'
+  const kit={format:'quds-project-v1',team:1,idea,url,html}
+  const current=()=>p.evaluate(()=>['idea','url','editor'].map(k=>document.querySelector('[data-'+k+']').value))
+  const matches=async expected=>JSON.stringify(await current())===JSON.stringify(expected)
+  await p.fill('[data-editor]',html)
+  await p.fill('[data-idea]',idea)
+  await p.fill('[data-url]',url)
+  await widths('kit')
+  await p.setViewportSize({width:320,height:380})
+  await widths('kit keyboard')
+  await p.setViewportSize({width:320,height:720})
+  await widths('kit narrow')
+  await p.setViewportSize({width:390,height:844})
+  await shot('kit')
+  const [draftDownload]=await Promise.all([p.waitForEvent('download'),p.locator('[data-export-kit]').click()])
+  check(draftDownload.suggestedFilename()==='quds-team-1.json','draft filename')
+  const payload=require('node:fs').readFileSync(await draftDownload.path())
+  check(JSON.stringify(JSON.parse(payload.toString('utf8')))===JSON.stringify(kit),'only transport fields in JSON')
+  check(!await p.evaluate(samples=>[localStorage,sessionStorage].some(s=>samples.some(x=>JSON.stringify(s).includes(x))),[idea,url,html]),'no persistent content')
+  phase='draft isolation and recovery'
+  const imported=async(buffer,expectedText)=>{
+    await p.locator('[data-kit-file]').setInputFiles({name:'draft.json',mimeType:'application/json',buffer})
+    await p.waitForFunction(text=>document.querySelector('[data-kit-state]').textContent.includes(text),expectedText)
+    check(await p.locator('#preview[open] #kit[open]').count()===1,'kit remains available')
+  }
+  await p.selectOption('#team','2');await open('#preview');await open('#kit')
+  check(await matches(['','','']),'draft separated')
+  await imported(payload,'فريقًا آخر')
+  check(await matches(['','','']),'different team import rejected')
+  await p.selectOption('#team','1');await open('#preview');await open('#kit')
+  check(await matches([idea,url,html]),'tab memory per team')
+  await p.reload();await p.waitForSelector('#preview');await open('#preview');await open('#kit')
+  check(await matches(['','','']),'no draft persisted across reload')
+  const start=requests.length
+  await imported(payload,'استُعيدت')
+  check(await matches([idea,url,html]),'JSON roundtrip after reload')
+  for(const [patch,reason] of [
+    [{extra:true},'حزمة مشروع صالحة'],[{idea:'ت'.repeat(801)},'800 حرف'],
+    [{url:'https://example.invalid/path?token=test'},'HTTPS مباشر'],[{html:'<p>'+('x'.repeat(1024*1024))},'1 ميغابايت'],
+    [{url:'http://example.invalid/path'},'HTTPS مباشر'],[{html:'not markup'},'كود HTML']
+  ]){
+   await imported(Buffer.from(JSON.stringify({...kit,...patch})),reason)
+   check(await matches([idea,url,html]),'rejected input preserves draft')
+  }
+  const markup='<script>document.body.setAttribute("data-injected","yes")</script>'
+  p.once('dialog',d=>d.accept())
+  await imported(Buffer.from(JSON.stringify({...kit,html:markup})),'استُعيدت')
+  check(await matches([idea,url,markup])&&await p.locator('[data-screen] iframe,body[data-injected]').count()===0,'import does not execute HTML')
+  check(requests.slice(start).every(([method,file])=>method==='GET'&&file.endsWith('/state.json')),'no draft requests')
   phase='explore'
   await p.locator('#nav [href="#apps"]').click()
   await p.waitForSelector('.listing')

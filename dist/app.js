@@ -97,7 +97,7 @@ function remember(){
  try{localStorage.setItem(storage,JSON.stringify({team,role}))}catch{}
 }
 loadSelection()
-const pending=()=>`<div class="signal">${icon('lock')}<span><b>التسليم لم يُفتح بعد</b><small>المعاينة على جهازك فقط.</small></span></div>`
+const pending=()=>`<div class="signal">${icon('lock')}<span><b>التسليم لم يُفتح بعد</b><small>عند فتحه ستدخل برمز مشروعك فقط.</small></span></div>`
 const date=i=>`${stages[i][0]} ${stages[i][2]} رجب · ${stages[i][1]} ديسمبر`
 const picker=(id,label,items,current,hint)=>`<label class="select-label" for="${id}">${label}</label><div class="select-box"><select id="${id}" aria-label="${label}"><option value="-1" hidden>${hint}</option>${items.map(([n,t])=>`<option value="${n}" ${current===n?'selected':''}>${t}</option>`).join('')}</select></div>`
 function block(id,key,title,body){
@@ -134,7 +134,7 @@ function task(){
  <label class="challenge"><input type="checkbox" id="advanced"> تحدّي إضافي</label><p id="stretch" hidden>${p.challenge}</p>
  <button class="btn outline" data-prompt>${icon('copy')}نسخ أمر التنفيذ</button>
  ${r?`<p class="question">سؤال المناقشة · 20 ثانية<br>${r[3]}</p>`:''}`):''}
- ${p?block('preview','lab','معاينة HTML','<div id="lab"></div>'):''}
+ ${p?block('preview','lab','معاينة HTML وحزمة المشروع','<div id="lab"></div>'):''}
  ${block('calendar','cal','المواعيد والتقييم · 40 درجة',dates())}
  </div>`
 }
@@ -189,7 +189,7 @@ $('#nav').innerHTML=`<a href="#task">${icon('task')}مهمتي</a><a href="#apps
 function render(focusId){
  const hash=location.hash.slice(1)
  if(hash==='content'&&main.childElementCount>1){main.focus();return}
- const prev=main.querySelector('details[open]')?.id
+ const prev=main.querySelector('details.piece[open]')?.id
  const deep=/^team-([1-9]|1[0-2])$/.exec(hash)
  if(deep&&team!==+deep[1]){team=+deep[1];role=-1;remember()}
  route=['apps','cup','explore'].includes(hash)?'apps':'task'
@@ -232,8 +232,8 @@ document.addEventListener('click',async event=>{
  if('close'in d)modal.close()
 })
 document.addEventListener('toggle',e=>{
- if(e.target.matches?.('details')&&e.target.open){
-  for(const other of main.querySelectorAll('details[open]'))if(other!==e.target)other.open=false
+ if(e.target.matches?.('details.piece')&&e.target.open){
+  for(const other of main.querySelectorAll('details.piece[open]'))if(other!==e.target)other.open=false
   if(e.target.id==='cup-panel')sync()
  }else if(e.target.id==='preview')window.stopQudsLab?.()
 },true)

@@ -201,6 +201,11 @@ def check_site(files):
         require(not re.search(r'QudsTeacher|QudsAccess|qudsDirectory|data-member|chatgpt\.|wa\.me|teacher\.js|access\.js|scores\.js|type="(?:password|email)"|/api/', value, re.I), 'Unexpected private link or account flow.')
     require('التسليم لم يُفتح بعد' in files[DIST / 'app.js'], 'Missing delivery status.')
     lab = files.get(DIST / 'lab.js', '')
+    require('عند فتحه ستدخل برمز مشروعك فقط' in files[DIST / 'app.js'], 'Missing project access note.')
+    require(all(token in lab for token in ('quds-project-v1', 'data-export-kit', 'data-import-kit', 'd.team!==team')),
+            'Missing team-specific local transfer.')
+    require(not re.search(r'localStorage|sessionStorage|indexedDB|document\.cookie|fetch\(|XMLHttpRequest|sendBeacon|WebSocket', lab),
+            'The public lab may not persist or transmit project content.')
     require('allow-same-origin' not in lab.lower(), 'Preview must have an opaque origin.')
     require('sandbox="allow-scripts"' in lab and "setAttribute('sandbox', 'allow-scripts')" in lab
             and "connect-src 'none'" in lab and "form-action 'none'" in lab and 'frame.srcdoc' in lab,
