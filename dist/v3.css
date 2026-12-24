@@ -141,3 +141,20 @@ body.student,body.project-page{min-height:100vh;min-height:100dvh;margin:0;backg
 }
 @media(max-height:510px){.student .mast{position:static}#lab textarea{max-height:42dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+#project-door[data-gate=ready],#project-door[data-gate=active]{background:#eef7f1;color:#114d39}
+.gate-content{width:100%;min-width:0}
+.gate-content label{font-weight:700}
+.gate-content .row,.gate-fields{display:flex;align-items:center;flex-wrap:wrap;gap:6px;justify-content:space-between}
+.gate-fields{margin-top:6px}
+.gate-fields input{flex:3 1 210px;width:100%;min-height:46px}
+.gate-fields .btn{flex:1 1 auto}
+.gate-content :is([data-overview],[data-logout]){padding:6px 8px;min-height:44px;text-decoration:underline}
+#project-door .gate-content small{color:#365c4d;overflow-wrap:anywhere}
+#project-door .gate-content small:before{content:none}
+#project-door .gate-content [role=status]:not(:empty){font-weight:700;margin-top:6px}
+[data-history]{max-height:220px;overflow:auto}
+[data-history] article{border-top:1px solid #d2e3d8;padding-block:7px}
+[data-receipt]{display:block;font:14px/1.6 ui-monospace,monospace;text-align:start;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#kit [data-submit]{margin-top:12px;width:100%}
+#kit:has([data-submit]) [data-export-kit]{color:#12523d;background:#fff;border-color:#abc9b8}

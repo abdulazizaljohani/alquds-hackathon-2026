@@ -94,10 +94,17 @@ function loadSelection(){
  }catch{}
 }
 function remember(){
+ if(delivery.team())return
  try{localStorage.setItem(storage,JSON.stringify({team,role}))}catch{}
 }
+const delivery=window.createQudsDelivery(n=>{
+ team=n;role=-1
+ if(!n)loadSelection()
+ if(location.hash!=='#task')history.replaceState(null,'','#task')
+ render()
+})
 loadSelection()
-const pending=()=>`<div class="signal">${icon('lock')}<span><b>التسليم لم يُفتح بعد</b><small>عند فتحه ستدخل برمز مشروعك فقط.</small></span></div>`
+const pending=()=>`<div class="signal" id="project-door">${icon('lock')}<span><b>التسليم لم يُفتح بعد</b><small>عند فتحه ستدخل برمز مشروعك فقط.</small></span></div>`
 const date=i=>`${stages[i][0]} ${stages[i][2]} رجب · ${stages[i][1]} ديسمبر`
 const picker=(id,label,items,current,hint)=>`<label class="select-label" for="${id}">${label}</label><div class="select-box"><select id="${id}" aria-label="${label}"><option value="-1" hidden>${hint}</option>${items.map(([n,t])=>`<option value="${n}" ${current===n?'selected':''}>${t}</option>`).join('')}</select></div>`
 function block(id,key,title,body){
@@ -134,7 +141,7 @@ function task(){
  <label class="challenge"><input type="checkbox" id="advanced"> تحدّي إضافي</label><p id="stretch" hidden>${p.challenge}</p>
  <button class="btn outline" data-prompt>${icon('copy')}نسخ أمر التنفيذ</button>
  ${r?`<p class="question">سؤال المناقشة · 20 ثانية<br>${r[3]}</p>`:''}`):''}
- ${p?block('preview','lab','معاينة HTML وحزمة المشروع','<div id="lab"></div>'):''}
+ ${p?block('preview','lab',delivery.team()?'تسليم مشروع الفريق':'معاينة HTML وحزمة المشروع','<div id="lab"></div>'):''}
  ${block('calendar','cal','المواعيد والتقييم · 40 درجة',dates())}
  </div>`
 }
@@ -191,7 +198,7 @@ function render(focusId){
  if(hash==='content'&&main.childElementCount>1){main.focus();return}
  const prev=main.querySelector('details.piece[open]')?.id
  const deep=/^team-([1-9]|1[0-2])$/.exec(hash)
- if(deep&&team!==+deep[1]){team=+deep[1];role=-1;remember()}
+ if(!delivery.team()&&deep&&team!==+deep[1]){team=+deep[1];role=-1;remember()}
  route=['apps','cup','explore'].includes(hash)?'apps':'task'
  if(modal.open)modal.close()
  document.querySelectorAll('#nav a').forEach(a=>{
@@ -200,18 +207,20 @@ function render(focusId){
  })
  main.innerHTML=route==='task'?task():explore()
  document.title=(route==='task'?'مهمتي':'استكشف')+' · هاكاثون ثانوية القدس'
- if($('#lab'))window.renderLab($('#lab'),team,icon)
+ if(delivery.team()&&$('#team'))$('#team').disabled=true
+ const editor=$('#lab')?window.renderLab($('#lab'),team,icon,!!delivery.team()):null
+ delivery.mount(editor)
  update()
- const panel=focusId==='role'?prev:({lab:'preview',guide:'calendar',cup:'cup-panel'})[hash]
+ const panel=focusId==='role'?prev:({lab:'preview',guide:'calendar',cup:'cup-panel'})[hash]||(delivery.team()?'preview':'')
  const opened=panel&&document.getElementById(panel)
- if(opened){opened.open=true;if(!focusId)opened.scrollIntoView({block:'start'})}
+ if(opened){opened.open=true;if(!focusId&&(!delivery.team()||hash!=='task'))opened.scrollIntoView({block:'start'})}
  else if(!focusId)window.scrollTo(0,0)
  if(focusId)document.getElementById(focusId)?.focus({preventScroll:true})
  else main.focus({preventScroll:true})
 }
 document.addEventListener('change',event=>{
  const el=event.target
- if(el.id==='team'&&teams[Number(el.value)-1]){
+ if(!delivery.team()&&el.id==='team'&&teams[Number(el.value)-1]){
   team=Number(el.value);role=-1;remember()
   if(/^#team-/.test(location.hash))history.replaceState(null,'','#task')
   render('team')
@@ -250,5 +259,5 @@ window.visualViewport?.addEventListener('resize',()=>{
 window.addEventListener('hashchange',()=>render())
 window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
-render();sync();setInterval(sync,45000)
+render();delivery.start();sync();setInterval(sync,45000)
 })();
