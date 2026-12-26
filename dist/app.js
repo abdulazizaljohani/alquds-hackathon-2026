@@ -22,19 +22,18 @@ const icon=k=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const tile=a=>`<span class="tile c${a.id%6}">${icon(a.path)}</span>`
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const roles=[
-['قائد المشروع ومخطط النظام','ارسم رحلة المستخدم من دخول التطبيق حتى النتيجة، وحدّد مسؤول كل شاشة.','صورة المخطط وجدول توزيع المهام','ما الذي تغيّر في خطتكم بعد أول تجربة؟','people'],
+['قائد المشروع ومخطط النظام','ارسم رحلة المستخدم من دخول التطبيق حتى النتيجة، وحدّد مسؤول كل شاشة.','ورقة مخطط واحدة للفريق مع توزيع المهام، وسلّمها حضوريًا','ما الذي تغيّر في خطتكم بعد أول تجربة؟','people'],
 ['محلل المحتوى والفكرة','اجمع أمثلة موثوقة، واكتب النص الذي سيراه المستخدم عند النجاح والخطأ.','جدول المحتوى ومصادره ومثال صحيح وآخر خاطئ','كيف راجعت معلومة قبل إدخالها؟','book'],
 ['مهندس البرمجة بالذكاء الاصطناعي','انسخ الأمر، وجرّب الناتج في المختبر، ثم عدّل وظيفة واحدة واختبرها.','الملف العامل ومثال على أمر قبل التحسين وبعده','كيف عرفت أن التعديل أصلح المشكلة؟','lab'],
-['مصمم واجهة الجوال (UI/UX)','صمّم الشاشة الأولى وتحقّق من التباين وحجم الخط وسهولة النقر بيد واحدة.','صورتان لشاشة الجوال قبل التعديل وبعده','أي تغيير جعل الواجهة أسهل استخدامًا؟','phone'],
-['مختبر الجودة وموثق العرض','جرّب إدخالًا صحيحًا وخاطئًا وفارغًا، ووثّق إصلاحًا ثم صوّر التجربة.','قائمة الاختبارات وفيديو عرض مدته 60 ثانية','كيف أعدت حدوث الخطأ ثم تأكدت من إصلاحه؟','check'],
-['قائد المشروع ومحلل المحتوى','ارسم الشاشات ووزّع العمل على أربعة أعضاء، ثم راجع صحة المحتوى وحدود الحاسبات.','صورة التخطيط وجدول الأدوار ومثال محتوى موثوق','كيف وزعت العمل وما المعلومة التي تحققت منها؟','people']]
+['مصمم واجهة الجوال (UI/UX)','صمّم الشاشة الأولى وتحقّق من التباين وحجم الخط وسهولة النقر بيد واحدة.','صورتين للمقارنة قبل التعديل وبعده. لا تُرفق الصور في نموذج المشروع','أي تغيير جعل الواجهة أسهل استخدامًا؟','phone'],
+['مختبر الجودة وموثق العرض','جرّب إدخالًا صحيحًا وخاطئًا وفارغًا، ووثّق إصلاحًا ثم صوّر التجربة.','قائمة الاختبارات وفيديو عرض مدته 60 ثانية للمناقشة. لا يُرفق الفيديو في نموذج المشروع','كيف أعدت حدوث الخطأ ثم تأكدت من إصلاحه؟','check'],
+['قائد المشروع ومحلل المحتوى','ارسم الشاشات ووزّع العمل على أربعة أعضاء، ثم راجع صحة المحتوى وحدود الحاسبات.','مثالًا موثوقًا للمحتوى، وسلّم حضوريًا ورقة مخطط واحدة للفريق تشمل توزيع الأدوار','كيف وزعت العمل وما المعلومة التي تحققت منها؟','people']]
 const stages=[
-['الأربعاء',23,14,'الإطلاق','كوّنوا مجموعة الفريق ووزّعوا الأدوار.','حدّد دورك واقرأ متطلبات التطبيق.'],
-['الأحد',27,18,'المخطط الورقي','جهّزوا صورة الرسم وتوزيع الأدوار.','صوّر المخطط بعد مراجعته مع الفريق لتحصلوا على 5 درجات.'],
-['الثلاثاء',29,20,'النسخة التجريبية','اعرضوا النسخة في عيادة الكود.','جرّب وظيفة أساسية وسجّل عطلًا أو تحسينًا لعرضه على المعلم.'],
-['الخميس',31,22,'التسليم النهائي','ملف التطبيق وفيديو دقيقة ومناقشة.','جهّز index.html وفيديو 60 ثانية. استعد لسؤال 20 ثانية.']]
+['الأحد',27,18,'الانطلاق والمخطط الورقي','يسلّم كل فريق حضوريًا ورقة مخطط واحدة توضّح شاشات التطبيق وتوزيع الأدوار.'],
+['الثلاثاء',29,20,'النسخة التجريبية','اعرضوا النسخة في عيادة الكود واشرحوا ما اختبرتموه وأصلحتموه.'],
+['الخميس',31,22,'التسليم الإلكتروني','أرسلوا رابط HTTPS مباشرًا للمشروع أو ملف HTML حتى 1 ميغابايت. لا يقبل النموذج إرفاق صور أو فيديو.']]
 const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Riyadh'}).format(new Date())
-const today=stages.reduce((n,s,i)=>day>=`2026-12-${s[1]}`?i:n,0)
+const upcoming=stages.find(s=>day<=`2026-12-${s[1]}`)||stages[stages.length-1]
 function toast(message){
  const el=$('#toast')
  clearTimeout(timer);el.textContent=message;el.classList.add('on')
@@ -81,8 +80,7 @@ ${advanced?'تحدي المبدعين: '+a.challenge+' أضف وضعًا ليل�
 }
 const teams=window.qudsTeams,api=window.QudsPublic
 const shortRoles=['القيادة والتخطيط','تحليل الفكرة','برمجة التطبيق','تصميم الواجهة','الاختبار والعرض','القيادة والمحتوى']
-const storage='quds.read.v4',milestones=['انطلاقة الفريق','المخطط الورقي','النسخة التجريبية','التسليم النهائي']
-const detailsOf=['وزّعوا الأدوار وارسموا أول شاشة للتطبيق.','جهّزوا صورة المخطط وتوزيع الأدوار.','اختبروا وظيفة أساسية وسجّلوا ما أصلحتموه.','جهّزوا ملف التطبيق وفيديو دقيقة للمناقشة.']
+const storage='quds.read.v4'
 let team=0,role=-1,timer,route='task',state,failed=false,busy=false,time='',filter=0
 function loadSelection(){
  try{
@@ -105,21 +103,23 @@ const delivery=window.createQudsDelivery(n=>{
 })
 loadSelection()
 const pending=()=>`<div class="signal" id="project-door">${icon('lock')}<span><b>التسليم لم يُفتح بعد</b><small>عند فتحه ستدخل برمز مشروعك فقط.</small></span></div>`
-const date=i=>`${stages[i][0]} ${stages[i][2]} رجب · ${stages[i][1]} ديسمبر`
+const date=s=>`${s[0]} ${s[1]} ديسمبر · ${s[2]} رجب`
 const picker=(id,label,items,current,hint)=>`<label class="select-label" for="${id}">${label}</label><div class="select-box"><select id="${id}" aria-label="${label}"><option value="-1" hidden>${hint}</option>${items.map(([n,t])=>`<option value="${n}" ${current===n?'selected':''}>${t}</option>`).join('')}</select></div>`
 function block(id,key,title,body){
  return `<details class="piece" id="${id}"><summary>${icon(key)}<span>${title}</span></summary><div class="inside">${body}</div></details>`
 }
 function dates(){
- return `<ol class="dates">${stages.map((s,i)=>`<li><b>${milestones[i]}</b><span>${date(i)}</span></li>`).join('')}</ol>
+ return `<ol class="dates">${stages.map(s=>`<li><b>${s[3]}</b><span>${date(s)}</span><span>${s[4]}</span></li>`).join('')}</ol>
+ <p><b>العرض والمناقشة</b> · جهّزوا فيديو عرض مدته 60 ثانية، وليستعدّ كل طالب لسؤال مدته 20 ثانية.</p>
  <div class="criteria"><b>25 للمشروع</b><span>المخطط 5 · التشغيل 10 · التصميم 5 · الاختبار والعرض 5</span>
  <b>15 لدورك</b><span>التنفيذ 5 · فهم الأمر 5 · المناقشة 5</span></div>`
 }
 function task(){
- const p=projects[team-1],r=roles[role],step=Math.max(today,0),up=step<3?step+1:3
+ const p=projects[team-1],r=roles[role]
  const teamPicker=picker('team','فريقك',projects.map(a=>[a.id,`${a.id} · ${a.title}`]),team,'اختر فريقك')
  const rolePicker=p?picker('role','دورك',teams[team-1].roles.map(n=>[n,shortRoles[n]]),role,'اختر دورك'):''
- const due=day>'2026-12-31'?'انتهت المواعيد المعلنة':date(up)
+ const ended=day>'2026-12-31'
+ const due=ended?'انتهت المواعيد المعلنة':date(upcoming)
  return `<section class="hero4">
   <div class="copy4"><small>هاكاثون التطبيقات · 2026</small>
   <h1>${p?p.title:'مهمتي'}</h1>
@@ -131,9 +131,9 @@ function task(){
   <div class="choose ${p?'paired':''}"><div>${teamPicker}</div>${p?`<div>${rolePicker}</div>`:''}</div>
   ${p?`<div class="my-work">
    <div class="row"><h2>${r?'المطلوب منك':p.tag}</h2><span data-progress="${team}"></span></div>
-   <p>${r?r[1]:detailsOf[step]}</p>${r?`<p class="proof"><b>جهّز</b> ${r[2]}.</p>`:''}
-   <small class="due">${icon('cal')}${milestones[up]} · ${due}</small>
-  </div>`:`<div class="next"><span>${icon('cal')}</span><div><b>${milestones[up]}</b><small>${due}</small></div></div>`}
+   <p>${r?r[1]:upcoming[4]}</p>${r?`<p class="proof"><b>جهّز</b> ${r[2]}.</p>`:''}
+   <small class="due">${icon('cal')}${upcoming[3]} · ${due}</small>
+  </div>`:`<div class="next"><span>${icon('cal')}</span><div><b>${upcoming[3]}</b><small>${due}</small>${ended?'':`<small>${upcoming[4]}</small>`}</div></div>`}
  </section>
  <div class="pieces">
  ${p?block('steps','book','خطوات التنفيذ',`<p>${p.tag}</p><ol class="tasks">${p.features.map(f=>`<li>${f}</li>`).join('')}</ol>
