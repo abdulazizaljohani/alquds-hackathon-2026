@@ -42,7 +42,7 @@
   }
   const editors=new Map();
   window.renderLab=(root,team,icon,active=false)=>{
-    root.innerHTML=`<p>${active?'أرفق ملف HTML أو اكتب رابط المشروع أدناه.':'افتح ملفًا أو الصق الكود. لن يُرفع أي شيء.'}</p>
+    root.innerHTML=`<p>${active?'أدخل رابط HTTPS مباشرًا أو أرفق ملف HTML حتى 1 ميغابايت. لا يقبل النموذج إرفاق صور أو فيديو.':'افتح ملفًا أو الصق الكود. لن يُرفع أي شيء.'}</p>
       <input type="file" hidden data-file accept=".html,.htm,text/html">
       <button class="btn outline" type="button" data-open>${icon('send')}اختيار ملف HTML</button>
       <textarea dir="ltr" data-editor aria-label="كود HTML" placeholder="<!doctype html>" autocapitalize="off" autocomplete="off" spellcheck="false" rows="5" maxlength="1048576"></textarea>
